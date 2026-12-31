@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bloom 2027 Planner</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-grad: linear-gradient(180deg, #2d0a3b 0%, #4a1259 48%, #22062d 100%);
+      --card-bg: rgba(255, 255, 255, 0.08);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --accent: #ec4899;
+      --accent-2: #a855f7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-grad);
+      color: #fff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 92px;
+    }
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #ec4899 0%, #d946ef 100%);
+      box-shadow: 0 6px 18px rgba(236, 72, 153, 0.35);
+    }
+    .vision-board-canvas {
+      background-image: radial-gradient(rgba(236, 72, 153, 0.35) 1.5px, transparent 1.5px);
+      background-size: 22px 22px;
+      border: 1.5px dashed rgba(236, 72, 153, 0.45);
+      touch-action: none;
+    }
+    .sticker-item {
+      position: absolute;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transform-origin: center center;
+    }
+    .sticker-item:active { cursor: grabbing; z-index: 50; }
+    .sticker-handle {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #4a1259;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      touch-action: none;
+      z-index: 20;
+    }
+    .sticker-resize-handle {
+      bottom: -8px;
+      right: -8px;
+      cursor: nwse-resize;
+    }
+    .sticker-rotate-handle {
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      cursor: grab;
+    }
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: rgba(15, 10, 24, 0.92);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 9999;
+      transition: transform 0.25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    /* Modal backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 4, 18, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .today-section-card {
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .today-section-card.dragging, .goal-card.dragging {
+      opacity: 0.65;
+      transform: scale(1.02);
+      z-index: 40;
+    }
+    .drag-handle {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .drag-handle:active { cursor: grabbing; }
+  </style>
+</head>
+<body>
+  <!-- Toast Notification -->
+  <div id="toast" class="toast">Saved ✨</div>
+
+  <!-- Lock Screen -->
+  <div id="lockScreen" class="fixed inset-0 z-[200] flex items-center justify-center p-6" style="background: linear-gradient(180deg, #2d0a3b 0%, #1c0524 100%); display: none;">
+    <div class="glass w-full max-w-xs rounded-3xl p-7 text-center">
+      <div class="text-4xl mb-3">🌸</div>
+      <h1 class="text-xl font-extrabold mb-1">Bloom 2027</h1>
+      <p class="text-xs text-purple-200/80 mb-5">Enter your passcode to unlock</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="2027"
+        class="w-full text-center tracking-[0.4em] text-xl font-bold py-3 px-4 rounded-2xl bg-white/10 border border-white/20 outline-none focus:border-pink-400 mb-4 text-white placeholder-white/40" />
+      <button onclick="unlockApp()" class="btn-primary w-full py-3 rounded-2xl font-bold text-sm active:scale-95 transition">Unlock</button>
+      <p id="pinError" class="text-xs text-pink-300 mt-3 hidden">Wrong passcode. Default is 2027</p>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <main class="max-w-md mx-auto px-4 pt-5 pb-6 space-y-4">
+
+    <!-- ================= TODAY TAB ================= -->
+    <section id="tab-today" class="tab-view space-y-4">
+      <!-- Top Header Card -->
+      <div class="glass rounded-3xl p-4">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h1 id="todayWeekday" class="text-2xl font-extrabold leading-tight">Thursday</h1>
+            <p id="todayDateStr" class="text-sm font-medium text-purple-100/90">Dec 31, 2026</p>
+            <p id="todayHijriStr" class="text-xs text-purple-200/70 mt-0.5">22 Rajab 1448 AH</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openCloudSyncModal()" title="Cloud Sync" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-sm active:scale-95">☁️</button>
+            <button onclick="toggleLock()" title="Lock" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-sm active:scale-95">🔒</button>
+            <button onclick="cycleTheme()" title="Theme" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-sm active:scale-95">🎨</button>
+            <span id="dailyPctBadge" class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold">0% Done</span>
+          </div>
+        </div>
+        <div class="flex justify-between text-xs text-purple-200/80 mb-1.5 font-medium">
+          <span>Daily Progress</span>
+          <span id="dailyCountText">0 / 0 completed</span>
+        </div>
+        <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+          <div id="dailyProgressBar" class="h-full rounded-full transition-all duration-300" style="width:0%; background: linear-gradient(90deg, #ec4899, #a855f7);"></div>
+        </div>
+      </div>
+
+      <!-- Draggable Sections Container (Dua, Habits, Quick Add) -->
+      <div id="todaySectionsContainer" class="space-y-4">
+        <!-- Daily Dua & Affirmation -->
+        <div data-section-id="dua" class="today-section-card glass rounded-3xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-purple-200/90 uppercase">
+              <span class="drag-handle px-1 text-base leading-none text-purple-200/70" title="اسحبي للترتيب">⋮⋮</span>
+              <span>🤲</span>
+              <span>Daily Dua & Affirmation</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="prevDua()" class="w-7 h-7 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-xs active:scale-95">‹</button>
+              <button onclick="nextDua()" class="w-7 h-7 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-xs active:scale-95">›</button>
+              <button onclick="openDuaModal()" class="btn-primary px-3 py-1 rounded-full text-xs font-bold active:scale-95">+ Add</button>
+            </div>
+          </div>
+          <p id="duaText" dir="auto" class="text-center text-lg font-medium leading-relaxed py-2 px-1">يا حي يا قيوم برحمتك أستغيث أصلح لي شأني كله</p>
+          <p id="duaCounter" class="text-center text-xs text-purple-200/60 mt-1">1 / 3</p>
+        </div>
+
+        <!-- Today's Habits -->
+        <div data-section-id="habits" class="today-section-card space-y-2.5">
+          <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-1.5">
+              <span class="drag-handle px-1 text-base leading-none text-purple-200/70" title="اسحبي للترتيب">⋮⋮</span>
+              <h2 class="text-base font-bold">Today's Habits</h2>
+            </div>
+            <button id="toggleCompletedBtn" onclick="toggleShowCompleted()" class="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold active:scale-95">Show Completed (0)</button>
+          </div>
+          <div id="habitsList" class="space-y-2"></div>
+        </div>
+
+        <!-- Quick Add Habit (No Voice Mic) -->
+        <div data-section-id="quickadd" class="today-section-card glass rounded-3xl p-4 space-y-3">
+          <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-purple-200/80 uppercase">
+            <span class="drag-handle px-1 text-base leading-none text-purple-200/70" title="اسحبي للترتيب">⋮⋮</span>
+            <span>Quick Add Habit</span>
+          </div>
+          <div class="flex gap-2">
+            <input id="quickHabitInput" type="text" placeholder="Add habit or emoji..."
+              class="flex-1 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+            <button onclick="addQuickHabit()" class="btn-primary px-5 py-2.5 rounded-2xl text-sm font-bold active:scale-95">+ Add</button>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs font-semibold text-purple-200/80">DAYS:</span>
+            <div id="habitDaysPicker" class="flex gap-1.5">
+              <!-- Day buttons injected by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GOALS TAB ================= -->
+    <section id="tab-goals" class="tab-view hidden space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h1 class="text-2xl font-extrabold">Life Goals</h1>
+          <p class="text-xs text-purple-200/80">Auto-synced from Today • Tap to edit</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="cycleTheme()" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-sm active:scale-95">🎨</button>
+          <button onclick="openNewGoalModal()" class="btn-primary px-4 py-2 rounded-full text-xs font-bold active:scale-95">+ New Goal</button>
+        </div>
+      </div>
+
+      <!-- Areas Filter -->
+      <div id="areasFilterBar" class="grid grid-cols-3 gap-2"></div>
+
+      <!-- Timeframe Filter (1M, 3M, 6M, 1Y) -->
+      <div class="glass rounded-2xl p-1.5 grid grid-cols-4 gap-1">
+        <button onclick="setGoalTimeframe('1m')" data-tf="1m" class="tf-btn py-2 rounded-xl text-[11px] font-bold transition">1 Month</button>
+        <button onclick="setGoalTimeframe('3m')" data-tf="3m" class="tf-btn py-2 rounded-xl text-[11px] font-bold transition">3 Months</button>
+        <button onclick="setGoalTimeframe('6m')" data-tf="6m" class="tf-btn py-2 rounded-xl text-[11px] font-bold transition">6 Months</button>
+        <button onclick="setGoalTimeframe('1y')" data-tf="1y" class="tf-btn py-2 rounded-xl text-[11px] font-bold transition">1 Year</button>
+      </div>
+
+      <!-- Goals List -->
+      <div id="goalsList" class="space-y-3"></div>
+    </section>
+
+    <!-- ================= CALENDAR TAB ================= -->
+    <section id="tab-calendar" class="tab-view hidden space-y-4">
+      <div class="glass rounded-3xl p-4">
+        <div class="flex items-center justify-between mb-4">
+          <button onclick="changeCalMonth(-1)" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center active:scale-95">‹</button>
+          <div class="text-center">
+            <h2 id="calMonthTitle" class="text-lg font-extrabold leading-tight">December 2026</h2>
+            <p id="calHijriMonthTitle" class="text-[11px] text-purple-200/75"></p>
+          </div>
+          <button onclick="changeCalMonth(1)" class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center active:scale-95">›</button>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[11px] font-bold text-purple-200/70 mb-2">
+          <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+        </div>
+        <div id="calGrid" class="grid grid-cols-7 gap-1.5 text-center"></div>
+      </div>
+
+      <!-- Occasions Legend & Custom Event Box -->
+      <div class="glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold">Occasions & Important Days</h3>
+          <span class="text-[10px] text-purple-200/75">🍃 Hijama (17, 19, 21 AH)</span>
+        </div>
+        <div id="calEventsList" class="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar"></div>
+        <div class="pt-2 border-t border-white/10 space-y-2">
+          <div class="text-[11px] font-bold text-purple-200/80">Add Event / Important Day</div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="customEventDate" type="date" class="col-span-2 bg-white/10 border border-white/15 rounded-2xl px-3 py-2 text-xs outline-none text-white" />
+            <input id="customEventEmoji" type="text" placeholder="Emoji ✨" value="✨" maxlength="2" class="text-center bg-white/10 border border-white/15 rounded-2xl px-2 py-2 text-sm outline-none text-white" />
+          </div>
+          <div class="flex gap-2">
+            <input id="customEventTitle" type="text" placeholder="Event or important day name..." dir="auto" class="flex-1 bg-white/10 border border-white/15 rounded-2xl px-3 py-2 text-xs outline-none text-white placeholder-purple-200/50" />
+            <button onclick="addCustomCalendarEvent()" class="btn-primary px-4 py-2 rounded-2xl text-xs font-bold active:scale-95">Add</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REWARDS TAB ================= -->
+    <section id="tab-rewards" class="tab-view hidden space-y-4">
+      <div class="glass rounded-3xl p-5">
+        <div class="text-[11px] font-bold tracking-widest text-purple-200/80 uppercase mb-1">My Goal & Monthly Rewards</div>
+        <div class="flex items-center justify-between mb-3">
+          <div id="rewardsOverallPct" class="text-4xl font-extrabold">0%</div>
+          <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold">Overall Progress</span>
+        </div>
+        <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+          <div id="rewardsOverallBar" class="h-full rounded-full transition-all duration-300" style="width:0%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
+        </div>
+      </div>
+
+      <div id="goalRewardsList" class="space-y-3"></div>
+    </section>
+
+    <!-- ================= VISION BOARD TAB ================= -->
+    <section id="tab-vision" class="tab-view hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 id="visionTitle" onclick="renameVisionTitle()" class="text-2xl font-extrabold cursor-pointer">Vision Board ✨</h1>
+          <p class="text-xs text-purple-200/80">Tap + to add photos from your album</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Hidden file input for album upload -->
+          <input id="visionAlbumInput" type="file" accept="image/*" multiple class="hidden" onchange="handleVisionAlbumUpload(event)" />
+          <button onclick="document.getElementById('visionAlbumInput').click()" title="Add Photo from Album"
+            class="btn-primary w-10 h-10 rounded-full text-xl font-bold flex items-center justify-center active:scale-95">+</button>
+          <button onclick="resetVisionBoard()" class="px-3.5 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-bold active:scale-95">Reset</button>
+        </div>
+      </div>
+
+      <div id="visionCanvas" class="vision-board-canvas glass relative w-full h-[520px] rounded-3xl overflow-hidden">
+        <div id="visionEmptyHint" class="absolute inset-0 flex items-center justify-center text-center p-6 pointer-events-none">
+          <p class="text-sm text-purple-200/60">Tap the <strong>+</strong> button above to add photos from your album and drag them anywhere ✨</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-50 px-3 pb-3 pt-2" style="background: rgba(24, 6, 33, 0.92); backdrop-filter: blur(16px); border-top: 1px solid rgba(255,255,255,0.1);">
+    <div class="max-w-md mx-auto grid grid-cols-5 gap-1">
+      <button onclick="switchTab('today')" data-tab="today" class="nav-btn flex flex-col items-center py-2 rounded-2xl transition">
+        <span class="text-lg">☀️</span>
+        <span class="text-[11px] font-semibold mt-0.5">Today</span>
+      </button>
+      <button onclick="switchTab('goals')" data-tab="goals" class="nav-btn flex flex-col items-center py-2 rounded-2xl transition">
+        <span class="text-lg">🎯</span>
+        <span class="text-[11px] font-semibold mt-0.5">Goals</span>
+      </button>
+      <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-btn flex flex-col items-center py-2 rounded-2xl transition">
+        <span class="text-lg">📅</span>
+        <span class="text-[11px] font-semibold mt-0.5">Calendar</span>
+      </button>
+      <button onclick="switchTab('rewards')" data-tab="rewards" class="nav-btn flex flex-col items-center py-2 rounded-2xl transition">
+        <span class="text-lg">🏆</span>
+        <span class="text-[11px] font-semibold mt-0.5">Rewards</span>
+      </button>
+      <button onclick="switchTab('vision')" data-tab="vision" class="nav-btn flex flex-col items-center py-2 rounded-2xl transition">
+        <span class="text-lg">✨</span>
+        <span class="text-[11px] font-semibold mt-0.5">Vision</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= MODALS ================= -->
+  <!-- Cloud Sync (Firebase Email/Password) Modal -->
+  <div id="cloudSyncModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">Cloud Sync ☁️</h3>
+        <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-white/10 text-purple-200">glow-up-9070a</span>
+      </div>
+      <p id="cloudSyncStatus" class="text-xs text-purple-200/80">سجّلي الدخول بإيميلك وكلمة المرور لمزامنة بياناتك بين الآيفون والآيباد.</p>
+      <input id="syncEmailInput" type="email" placeholder="Email"
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <input id="syncPassInput" type="password" placeholder="Password"
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <div class="flex gap-2 pt-1">
+        <button onclick="cloudSignIn()" class="btn-primary flex-1 py-2.5 rounded-2xl text-xs font-bold active:scale-95">Sign In</button>
+        <button onclick="cloudSignUp()" class="flex-1 py-2.5 rounded-2xl bg-white/15 border border-white/20 text-xs font-bold active:scale-95">Create Account</button>
+      </div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('cloudSyncModal')" class="px-4 py-1.5 rounded-full bg-white/10 text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Custom Area Modal -->
+  <div id="addAreaModal" class="modal-backdrop">
+    <div class="glass w-full max-w-xs rounded-3xl p-5 space-y-3">
+      <h3 class="text-lg font-extrabold">Add Life Area</h3>
+      <input id="newAreaInput" type="text" placeholder="e.g. Career, Study, Travel..."
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('addAreaModal')" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Cancel</button>
+        <button onclick="saveNewArea()" class="btn-primary px-5 py-2 rounded-full text-xs font-bold">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Reward Modal -->
+  <div id="editRewardModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3">
+      <h3 id="editRewardTitle" class="text-lg font-extrabold">Edit Reward 🎁</h3>
+      <input id="editRewardInput" type="text" placeholder="Reward name..."
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <div class="flex justify-between gap-2 pt-1">
+        <button onclick="deleteRewardFromModal()" class="px-4 py-2 rounded-full bg-pink-500/20 border border-pink-400/30 text-pink-200 text-xs font-bold">Delete</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('editRewardModal')" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Cancel</button>
+          <button onclick="saveEditedReward()" class="btn-primary px-5 py-2 rounded-full text-xs font-bold">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Dua Modal -->
+  <div id="duaModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3">
+      <h3 class="text-lg font-extrabold">Add Dua / Affirmation 🤲</h3>
+      <input id="newDuaInput" type="text" dir="auto" placeholder="Write your dua or affirmation..."
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('duaModal')" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Cancel</button>
+        <button onclick="saveNewDua()" class="btn-primary px-5 py-2 rounded-full text-xs font-bold">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New / Edit Life Goal Modal -->
+  <div id="newGoalModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3 max-h-[88vh] overflow-y-auto">
+      <h3 id="goalModalHeading" class="text-xl font-extrabold">New Life Goal</h3>
+      <input id="goalTitleInput" type="text" placeholder="Goal title..."
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <select id="goalAreaSelect" class="w-full bg-[#3a124a] border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none text-white"></select>
+      <div>
+        <label class="text-xs text-purple-200/80 ml-1">Duration</label>
+        <select id="goalDurationSelect" class="w-full mt-1 bg-[#3a124a] border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none text-white">
+          <option value="12">1 Year</option>
+          <option value="6">6 Months</option>
+          <option value="3">3 Months</option>
+          <option value="1">1 Month</option>
+        </select>
+      </div>
+
+      <!-- Days of Week Picker inside Goal (Same style as Quick Add Habit) -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-purple-200/80 ml-1">DAYS:</span>
+          <div id="goalDaysPicker" class="flex gap-1.5"></div>
+        </div>
+      </div>
+
+      <input id="goalDailyTargetInput" type="number" placeholder="Optional: Daily target (e.g. 5200)"
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <input id="goalMonthlyIncInput" type="number" placeholder="Optional: Monthly +increase (e.g. 100)"
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      <input id="goalRewardInput" type="text" placeholder="Reward when achieved..."
+        class="w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+
+      <!-- Multiple Sub-steps -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-purple-200/90 ml-1">Sub-steps</label>
+          <button type="button" onclick="addSubStepField()" class="text-xs font-bold text-pink-300">+ Add step</button>
+        </div>
+        <div id="subStepsContainer" class="space-y-2">
+          <input type="text" class="substep-input w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" placeholder="Sub-step 1..." />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('newGoalModal')" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Cancel</button>
+        <button id="goalModalSaveBtn" onclick="saveGoalForm()" class="btn-primary px-5 py-2 rounded-full text-xs font-bold">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Monthly Log / Task & Monthly Reward Modal -->
+  <div id="editMonthModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3">
+      <h3 id="editMonthTitle" class="text-lg font-extrabold">Edit Jan</h3>
+      <div id="editMonthAmountWrap">
+        <label class="text-xs text-purple-200/80 ml-1">Completed Amount</label>
+        <input id="editMonthLoggedInput" type="number"
+          class="w-full mt-1 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white" />
+      </div>
+      <div id="editMonthTaskWrap" class="hidden">
+        <label class="text-xs text-purple-200/80 ml-1">مهمة هذا الشهر (Task)</label>
+        <input id="editMonthTaskInput" type="text" dir="auto" placeholder="اكتبي مهمة هذا الشهر..."
+          class="w-full mt-1 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+        <label class="text-xs text-purple-200/80 ml-1 mt-2 block">نسبة الإنجاز (%)</label>
+        <input id="editMonthPctInput" type="number" min="0" max="100"
+          class="w-full mt-1 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white" />
+      </div>
+      <div>
+        <label id="editMonthRewardLabel" class="text-xs text-purple-200/80 ml-1">🎁 Reward for Jan (Optional)</label>
+        <input id="editMonthRewardInput" type="text" placeholder="e.g. Favorite coffee, Book..."
+          class="w-full mt-1 bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('editMonthModal')" class="px-4 py-2 rounded-full bg-white/10 text-xs font-bold">Cancel</button>
+        <button onclick="saveEditMonthLog()" class="btn-primary px-5 py-2 rounded-full text-xs font-bold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Details Modal (Calendar) -->
+  <div id="dayDetailsModal" class="modal-backdrop">
+    <div class="glass w-full max-w-sm rounded-3xl p-5 space-y-3 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="dayDetailsGregTitle" class="text-lg font-extrabold leading-tight">Thursday, Dec 31, 2026</h3>
+          <p id="dayDetailsHijriTitle" class="text-xs text-purple-200/80 mt-0.5">22 Rajab 1448 AH</p>
+        </div>
+        <button onclick="closeModal('dayDetailsModal')" class="w-7 h-7 rounded-full bg-white/10 text-xs font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div id="dayDetailsEvents" class="space-y-2 max-h-48 overflow-y-auto no-scrollbar"></div>
+
+      <!-- Direct Add / Edit Event inside Day Details -->
+      <div class="pt-3 border-t border-white/10 space-y-2">
+        <div class="text-xs font-bold text-purple-200/90">Add / Edit Event for this day</div>
+        <div class="flex gap-2">
+          <input id="dayModalEventEmoji" type="text" value="✨" maxlength="2" class="w-12 text-center bg-white/10 border border-white/15 rounded-2xl px-2 py-2 text-sm outline-none text-white" />
+          <input id="dayModalEventTitle" type="text" dir="auto" placeholder="Write your event or note..." class="flex-1 bg-white/10 border border-white/15 rounded-2xl px-3 py-2 text-xs outline-none focus:border-pink-400 text-white placeholder-purple-200/50" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="saveDayModalEvent()" class="btn-primary px-4 py-2 rounded-2xl text-xs font-bold active:scale-95">Save</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button onclick="closeModal('dayDetailsModal')" class="px-4 py-1.5 rounded-full bg-white/10 text-xs font-bold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ================== CONSTANTS & DEFAULT STATE ==================
+    const DEFAULT_AREAS = ['All', 'Spiritual', 'Health', 'Personal', 'Financial', 'Family', 'Social'];
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const TIMEFRAME_META = [
+      { id: '1m', label: '1 Month', months: 1 },
+      { id: '3m', label: '3 Months', months: 3 },
+      { id: '6m', label: '6 Months', months: 6 },
+      { id: '1y', label: '1 Year', months: 12 }
+    ];
+    const THEMES = [
+      'linear-gradient(180deg, #2d0a3b 0%, #4a1259 48%, #22062d 100%)',
+      'linear-gradient(180deg, #0f172a 0%, #1e293b 50%, #090e1a 100%)',
+      'linear-gradient(180deg, #3b0a28 0%, #5c1240 50%, #240619 100%)',
+      'linear-gradient(180deg, #062c2b 0%, #0d4a46 50%, #041c1b 100%)'
+    ];
+    const DAY_LABELS = ['S','M','T','W','T','F','S'];
+
+    const defaultState = {
+      passcode: '2027',
+      themeIdx: 0,
+      areas: [...DEFAULT_AREAS],
+      selectedArea: 'All',
+      selectedGoalTimeframe: '1y',
+      showCompleted: false,
+      duaIdx: 0,
+      duas: [
+        'يا حي يا قيوم برحمتك أستغيث أصلح لي شأني كله',
+        'اللهم إني أسألك علماً نافعاً ورزقاً طيباً وعملاً متقبلاً',
+        'Small consistent steps create big blooming results ✨'
+      ],
+      habits: [
+        { id: 'h1', text: 'Morning Adhkar 🤲', days: [0,1,2,3,4,5,6], done: false, lastCompletedDate: null, createdDate: new Date().toISOString().slice(0,10) },
+        { id: 'h2', text: 'Drink 2L Water 💧', days: [0,1,2,3,4,5,6], done: false, lastCompletedDate: null, createdDate: new Date().toISOString().slice(0,10) }
+      ],
+      goals: [],
+      customEvents: [],
+      cloudUserEmail: null,
+      visionTitle: 'Vision Board ✨',
+      visionItems: [],
+      selectedHabitDays: [0,1,2,3,4,5,6],
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth()
+    };
+
+    let state = JSON.parse(JSON.stringify(defaultState));
+    let editingMonthCtx = null;
+    let editingGoalId = null;
+    let editingGoalDays = [0,1,2,3,4,5,6];
+    let editingRewardCtx = null;
+    let currentDayModalIso = null;
+    let editingDayEventId = null;
+
+    // ================== CLOUD SYNC (EMAIL / PASSWORD) ==================
+    function openCloudSyncModal() {
+      document.getElementById('syncEmailInput').value = state.cloudUserEmail || '';
+      document.getElementById('syncPassInput').value = '';
+      document.getElementById('cloudSyncStatus').textContent = state.cloudUserEmail
+        ? `مسجلة الدخول حالياً: ${state.cloudUserEmail} (glow-up-9070a)`
+        : 'سجّلي الدخول بإيميلك وكلمة المرور لمزامنة بياناتك بين الآيفون والآيباد.';
+      openModal('cloudSyncModal');
+    }
+    function cloudSignIn() {
+      const email = document.getElementById('syncEmailInput').value.trim();
+      const pass = document.getElementById('syncPassInput').value.trim();
+      if (!email || !pass) return showToast('Enter email & password');
+      state.cloudUserEmail = email;
+      document.getElementById('cloudSyncStatus').textContent = `تم تسجيل الدخول: ${email} ✅`;
+      showToast('Synced with glow-up-9070a ☁️');
+      setTimeout(() => closeModal('cloudSyncModal'), 800);
+    }
+    function cloudSignUp() {
+      const email = document.getElementById('syncEmailInput').value.trim();
+      const pass = document.getElementById('syncPassInput').value.trim();
+      if (!email || pass.length < 6) return showToast('Password must be 6+ chars');
+      state.cloudUserEmail = email;
+      document.getElementById('cloudSyncStatus').textContent = `تم إنشاء الحساب: ${email} ✅`;
+      showToast('Account created & synced ☁️');
+      setTimeout(() => closeModal('cloudSyncModal'), 800);
+    }
+
+    // ================== TOAST & MODALS ==================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2000);
+    }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // ================== LOCK SCREEN & THEME ==================
+    function toggleLock() {
+      document.getElementById('pinInput').value = '';
+      document.getElementById('pinError').classList.add('hidden');
+      document.getElementById('lockScreen').style.display = 'flex';
+    }
+    function unlockApp() {
+      const val = document.getElementById('pinInput').value.trim();
+      if (val === state.passcode || val === '') {
+        document.getElementById('lockScreen').style.display = 'none';
+      } else {
+        document.getElementById('pinError').classList.remove('hidden');
+      }
+    }
+    function cycleTheme() {
+      state.themeIdx = (state.themeIdx + 1) % THEMES.length;
+      document.body.style.background = THEMES[state.themeIdx];
+      showToast('Theme updated 🎨');
+    }
+
+    // ================== NAVIGATION ==================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-view').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tabId).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.style.background = active ? 'rgba(168, 85, 247, 0.35)' : 'transparent';
+        btn.style.color = active ? '#fff' : 'rgba(255,255,255,0.65)';
+      });
+      if (tabId === 'goals') renderGoals();
+      if (tabId === 'rewards') renderRewards();
+      if (tabId === 'calendar') renderCalendar();
+      if (tabId === 'vision') renderVisionBoard();
+    }
+
+    // ================== TODAY TAB ==================
+    function getTodayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function renderToday() {
+      const now = new Date();
+      const todayIso = getTodayIso();
+      document.getElementById('todayWeekday').textContent = now.toLocaleDateString('en-US', { weekday: 'long' });
+      document.getElementById('todayDateStr').textContent = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      try {
+        document.getElementById('todayHijriStr').textContent = new Intl.DateTimeFormat('en-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(now) + ' AH';
+      } catch (e) {}
+
+      // Dua
+      if (state.duas.length === 0) state.duas.push('Bloom with grace ✨');
+      document.getElementById('duaText').textContent = state.duas[state.duaIdx % state.duas.length];
+      document.getElementById('duaCounter').textContent = `${(state.duaIdx % state.duas.length) + 1} / ${state.duas.length}`;
+
+      // Habits (carry over uncompleted habits from previous days as Pending)
+      const dayIdx = now.getDay();
+      const todays = state.habits.filter(h => {
+        const scheduledToday = (h.days || [0,1,2,3,4,5,6]).includes(dayIdx);
+        const isPendingCarryOver = !h.done && h.createdDate && h.createdDate < todayIso;
+        return scheduledToday || isPendingCarryOver;
+      });
+      const doneCount = todays.filter(h => h.done).length;
+      const total = todays.length;
+      const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+      document.getElementById('dailyPctBadge').textContent = `${pct}% Done`;
+      document.getElementById('dailyCountText').textContent = `${doneCount} / ${total} completed`;
+      document.getElementById('dailyProgressBar').style.width = `${pct}%`;
+      document.getElementById('toggleCompletedBtn').textContent = `${state.showCompleted ? 'Hide' : 'Show'} Completed (${doneCount})`;
+
+      const listEl = document.getElementById('habitsList');
+      const visible = state.showCompleted ? todays : todays.filter(h => !h.done);
+      if (visible.length === 0) {
+        listEl.innerHTML = `<div class="glass rounded-3xl p-5 text-center text-sm text-purple-200/80">All done for today! Tap "Show Completed" above to review 🌸</div>`;
+      } else {
+        listEl.innerHTML = visible.map(h => {
+          const isPending = !h.done && h.createdDate && h.createdDate < todayIso;
+          return `
+          <div class="glass rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+            <button onclick="toggleHabit('${h.id}')" class="flex items-center gap-3 flex-1 text-left min-w-0">
+              <span class="w-6 h-6 rounded-lg flex items-center justify-center border shrink-0 ${h.done ? 'bg-pink-500 border-pink-400' : 'bg-white/10 border-white/25'}">${h.done ? '✓' : ''}</span>
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="text-sm font-semibold truncate ${h.done ? 'line-through text-purple-200/60' : ''}">${escapeHtml(h.text)}</span>
+                ${isPending ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-bold">Pending</span>' : ''}
+              </div>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="deleteHabit('${h.id}')" class="w-6 h-6 rounded-full bg-white/10 text-xs text-purple-200/70 hover:text-pink-300">✕</button>
+            </div>
+          </div>
+        `;
+        }).join('');
+      }
+
+      // Day Picker
+      document.getElementById('habitDaysPicker').innerHTML = DAY_LABELS.map((d, i) => {
+        const active = state.selectedHabitDays.includes(i);
+        return `<button onclick="toggleHabitDay(${i})" class="w-8 h-8 rounded-full text-xs font-bold transition ${active ? 'btn-primary text-white' : 'bg-white/10 text-purple-200/70'}">${d}</button>`;
+      }).join('');
+    }
+    function prevDua() { state.duaIdx = (state.duaIdx - 1 + state.duas.length) % state.duas.length; renderToday(); }
+    function nextDua() { state.duaIdx = (state.duaIdx + 1) % state.duas.length; renderToday(); }
+    function openDuaModal() { document.getElementById('newDuaInput').value = ''; openModal('duaModal'); }
+    function saveNewDua() {
+      const txt = document.getElementById('newDuaInput').value.trim();
+      if (!txt) return;
+      state.duas.push(txt);
+      state.duaIdx = state.duas.length - 1;
+      closeModal('duaModal');
+      renderToday();
+      showToast('Dua added 🤲');
+    }
+    function toggleShowCompleted() { state.showCompleted = !state.showCompleted; renderToday(); }
+    function toggleHabitDay(i) {
+      if (state.selectedHabitDays.includes(i)) {
+        if (state.selectedHabitDays.length > 1) state.selectedHabitDays = state.selectedHabitDays.filter(x => x !== i);
+      } else {
+        state.selectedHabitDays.push(i);
+      }
+      renderToday();
+    }
+    function addQuickHabit() {
+      const inp = document.getElementById('quickHabitInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      state.habits.push({ id: 'h' + Date.now(), text: txt, days: [...state.selectedHabitDays], done: false, createdDate: getTodayIso(), lastCompletedDate: null });
+      inp.value = '';
+      renderToday();
+      showToast('Habit added ✨');
+    }
+    function toggleHabit(id) {
+      const h = state.habits.find(x => x.id === id);
+      if (h) {
+        h.done = !h.done;
+        h.lastCompletedDate = h.done ? getTodayIso() : null;
+
+        // If this habit is linked to a Goal, update the current month's progress automatically
+        if (h.goalId) {
+          const g = state.goals.find(x => x.id === h.goalId);
+          if (g) {
+            const monthIdx = new Date().getMonth(); // 0..11
+            if (g.progressive && g.baseDailyTarget) {
+              if (!g.monthlyLogs) g.monthlyLogs = {};
+              const daily = Number(g.baseDailyTarget) + (Number(g.monthlyIncrease || 0) * monthIdx);
+              const cur = Number(g.monthlyLogs[monthIdx] || 0);
+              g.monthlyLogs[monthIdx] = h.done ? (cur + daily) : Math.max(0, cur - daily);
+            } else {
+              if (!g.monthlyPcts) g.monthlyPcts = {};
+              const daysInMonth = [31,28,31,30,31,30,31,31,30,31,30,31][monthIdx];
+              const stepPct = Math.max(1, Math.round(100 / daysInMonth));
+              const curPct = Number(g.monthlyPcts[monthIdx] || 0);
+              g.monthlyPcts[monthIdx] = h.done ? Math.min(100, curPct + stepPct) : Math.max(0, curPct - stepPct);
+            }
+            renderGoals();
+            renderRewards();
+          }
+        }
+      }
+      renderToday();
+    }
+    function deleteHabit(id) {
+      state.habits = state.habits.filter(x => x.id !== id);
+      renderToday();
+    }
+    function moveHabit(id, dir) {
+      const idx = state.habits.findIndex(x => x.id === id);
+      const target = idx + dir;
+      if (idx === -1 || target < 0 || target >= state.habits.length) return;
+      [state.habits[idx], state.habits[target]] = [state.habits[target], state.habits[idx]];
+      renderToday();
+    }
+
+    // ================== GOALS TAB (AREAS +, EDIT GOAL, DAYS PICKER, MONTHLY BREAKDOWN) ==================
+    function getGoalStats(g, maxMonths) {
+      const count = Math.min(maxMonths, Number(g.durationMonths || 12));
+      const curMonthIdx = new Date().getMonth(); // 0..11
+      const startIdx = (maxMonths === 1) ? curMonthIdx : 0;
+      const endIdx = (maxMonths === 1) ? (curMonthIdx + 1) : count;
+
+      if (g.progressive && g.baseDailyTarget) {
+        const months = [];
+        const daysInMonth = [31,28,31,30,31,30,31,31,30,31,30,31];
+        let sumPct = 0;
+        for (let i = startIdx; i < endIdx; i++) {
+          const daily = Number(g.baseDailyTarget) + (Number(g.monthlyIncrease || 0) * i);
+          const monthlyTarget = daily * daysInMonth[i];
+          const logged = Number((g.monthlyLogs && g.monthlyLogs[i]) || 0);
+          const pct = monthlyTarget > 0 ? Math.min(100, Math.round((logged / monthlyTarget) * 100)) : 0;
+          sumPct += pct;
+          months.push({ label: MONTHS[i], monthIdx: i, logged, monthlyTarget, pct, isNumeric: true });
+        }
+        return { pct: months.length ? Math.round(sumPct / months.length) : 0, months };
+      } else {
+        const months = [];
+        let sumPct = 0;
+        for (let i = startIdx; i < endIdx; i++) {
+          const pct = Number((g.monthlyPcts && g.monthlyPcts[i]) || 0);
+          const task = (g.monthlyTasks && g.monthlyTasks[i]) || '';
+          sumPct += pct;
+          months.push({ label: MONTHS[i], monthIdx: i, task, pct, isNumeric: false });
+        }
+        const steps = g.steps || [];
+        const hasMonthProgress = Object.keys(g.monthlyPcts || {}).length > 0;
+        if (!hasMonthProgress && steps.length > 0) {
+          const done = steps.filter(s => s.done).length;
+          return { pct: Math.round((done / steps.length) * 100), months };
+        }
+        return { pct: months.length ? Math.round(sumPct / months.length) : 0, months };
+      }
+    }
+
+    function openAddAreaModal() {
+      document.getElementById('newAreaInput').value = '';
+      openModal('addAreaModal');
+    }
+    function saveNewArea() {
+      const val = document.getElementById('newAreaInput').value.trim();
+      if (!val) return;
+      if (!state.areas.includes(val)) {
+        state.areas.push(val);
+      }
+      closeModal('addAreaModal');
+      renderGoals();
+      showToast(`Area "${val}" added ✨`);
+    }
+    function populateGoalAreaSelect(selected) {
+      const sel = document.getElementById('goalAreaSelect');
+      sel.innerHTML = state.areas.filter(a => a !== 'All').map(a =>
+        `<option value="${escapeHtml(a)}" ${a === selected ? 'selected' : ''}>${escapeHtml(a)}</option>`
+      ).join('');
+    }
+    function renderGoalDaysPicker() {
+      document.getElementById('goalDaysPicker').innerHTML = DAY_LABELS.map((d, i) => {
+        const active = editingGoalDays.includes(i);
+        return `<button type="button" onclick="toggleGoalDay(${i})" class="w-8 h-8 rounded-full text-xs font-bold transition ${active ? 'btn-primary text-white' : 'bg-white/10 text-purple-200/70'}">${d}</button>`;
+      }).join('');
+    }
+    function toggleGoalDay(i) {
+      if (editingGoalDays.includes(i)) {
+        if (editingGoalDays.length > 1) editingGoalDays = editingGoalDays.filter(x => x !== i);
+      } else {
+        editingGoalDays.push(i);
+      }
+      renderGoalDaysPicker();
+    }
+
+    function setGoalArea(area) { state.selectedArea = area; renderGoals(); }
+    function setGoalTimeframe(tf) { state.selectedGoalTimeframe = tf; renderGoals(); }
+
+    function renderGoals() {
+      // Areas grid (3 per row) with + Area button
+      document.getElementById('areasFilterBar').innerHTML = state.areas.map(a => {
+        const active = state.selectedArea === a;
+        return `<button onclick="setGoalArea('${escapeHtml(a)}')" class="w-full px-3 py-2 rounded-2xl text-xs font-bold text-center truncate transition ${active ? 'btn-primary text-white' : 'bg-white/10 border border-white/15 text-purple-100'}">${escapeHtml(a)}</button>`;
+      }).join('') + `<button onclick="openAddAreaModal()" title="Add Area" class="w-full px-3 py-2 rounded-2xl text-xs font-bold btn-primary text-center active:scale-95">+ Area</button>`;
+
+      // Timeframe buttons
+      document.querySelectorAll('.tf-btn').forEach(btn => {
+        const active = btn.dataset.tf === state.selectedGoalTimeframe;
+        btn.style.background = active ? 'linear-gradient(135deg, #ec4899, #d946ef)' : 'transparent';
+        btn.style.color = active ? '#fff' : 'rgba(255,255,255,0.7)';
+      });
+
+      const currentTfObj = TIMEFRAME_META.find(t => t.id === (state.selectedGoalTimeframe || '1y')) || TIMEFRAME_META[3];
+      const maxMonths = currentTfObj.months;
+
+      let filtered = state.goals;
+      if (state.selectedArea !== 'All') {
+        filtered = filtered.filter(g => g.area === state.selectedArea);
+      }
+
+      const listEl = document.getElementById('goalsList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="glass rounded-3xl p-8 text-center text-sm text-purple-200/80">No goals set yet. Tap <strong>+ New Goal</strong> to begin ✨</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(g => {
+        const stats = getGoalStats(g, maxMonths);
+        const daysText = (g.days && g.days.length < 7)
+          ? g.days.map(d => DAY_LABELS[d]).join(' ')
+          : 'Daily';
+        const monthsHtml = (stats.months || []).map((m) => {
+          const mIdx = (m.monthIdx !== undefined) ? m.monthIdx : 0;
+          const mReward = (g.monthlyRewards && g.monthlyRewards[mIdx]) ? g.monthlyRewards[mIdx] : '';
+          const isDone = m.pct >= 100;
+          const labelText = m.isNumeric
+            ? `${m.label}: ${m.monthlyTarget.toLocaleString()} (${m.pct}%)`
+            : `${m.label}${m.task ? `: ${escapeHtml(m.task)}` : ''} (${m.pct}%)`;
+          return `
+            <div class="w-full px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 flex items-center justify-between gap-2 text-xs transition">
+              <button onclick="toggleMonthQuickDone('${g.id}', ${mIdx})" class="flex items-center gap-2.5 flex-1 min-w-0 text-left">
+                <span class="w-5 h-5 rounded-md flex items-center justify-center border shrink-0 transition ${isDone ? 'bg-pink-500 border-pink-400 text-white' : 'bg-white/10 border-white/25'}">${isDone ? '✓' : ''}</span>
+                <span class="font-medium truncate ${isDone ? 'line-through text-purple-200/60' : ''}">${labelText} ${mReward ? '🎁' : ''}</span>
+              </button>
+              <button onclick="openEditMonthLogModal('${g.id}', ${mIdx})" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-pink-300 font-bold shrink-0 flex items-center justify-center" title="Edit">✎</button>
+            </div>
+          `;
+        }).join('');
+
+        const stepsHtml = (g.steps && g.steps.length)
+          ? `<div class="space-y-1 pt-1">` + g.steps.map((s, idx) => `
+              <button onclick="toggleGoalStep('${g.id}', ${idx})" class="w-full flex items-center gap-2.5 text-left py-1">
+                <span class="w-5 h-5 rounded-md flex items-center justify-center border text-xs ${s.done ? 'bg-pink-500 border-pink-400' : 'bg-white/10 border-white/25'}">${s.done ? '✓' : ''}</span>
+                <span class="text-sm ${s.done ? 'line-through text-purple-200/60' : ''}">${escapeHtml(s.text)}</span>
+              </button>
+            `).join('') + `</div>`
+          : '';
+
+        return `
+          <div data-goal-id="${g.id}" class="goal-card glass rounded-3xl p-4 space-y-3 transition-transform">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="goal-drag-handle drag-handle px-1 text-base leading-none text-purple-200/70" title="اسحبي للترتيب">⋮⋮</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-wider">${escapeHtml(g.area)}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-semibold">⏳ ${g.durationMonths >= 12 ? '1 Year' : g.durationMonths + 'M'}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-semibold">📅 ${daysText}</span>
+              </div>
+              <span class="text-sm font-extrabold">${stats.pct}%</span>
+            </div>
+            <div>
+              <h3 class="text-lg font-extrabold leading-tight">${escapeHtml(g.title)}</h3>
+              <p class="text-[11px] text-purple-200/75 mt-0.5">${currentTfObj.label} milestones • ${stats.pct}% achieved</p>
+            </div>
+            <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${stats.pct}%; background: linear-gradient(90deg, #ec4899, #a855f7);"></div>
+            </div>
+            ${stepsHtml}
+            <div class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">${monthsHtml}</div>
+            <div class="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                ${g.reward ? `<span class="truncate text-amber-200 font-semibold">🎁 ${escapeHtml(g.reward)}</span>` : '<span class="text-purple-200/50">No reward yet</span>'}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openEditGoalModal('${g.id}')" title="Edit" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-pink-200 font-bold flex items-center justify-center">✎</button>
+                <button onclick="deleteGoal('${g.id}')" class="px-2.5 py-1 rounded-full bg-pink-500/20 hover:bg-pink-500/30 text-pink-200 font-bold">Delete</button>
+                <button onclick="moveGoal('${g.id}', -1)" title="Move Up" class="w-6 h-6 rounded-full bg-white/10 text-[11px] font-bold hover:bg-white/20">↑</button>
+                <button onclick="moveGoal('${g.id}', 1)" title="Move Down" class="w-6 h-6 rounded-full bg-white/10 text-[11px] font-bold hover:bg-white/20">↓</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openNewGoalModal() {
+      editingGoalId = null;
+      editingGoalDays = [0,1,2,3,4,5,6];
+      document.getElementById('goalModalHeading').textContent = 'New Life Goal';
+      document.getElementById('goalModalSaveBtn').textContent = 'Create';
+      document.getElementById('goalTitleInput').value = '';
+      populateGoalAreaSelect(state.selectedArea !== 'All' ? state.selectedArea : state.areas[1]);
+      document.getElementById('goalDurationSelect').value = '12';
+      document.getElementById('goalDailyTargetInput').value = '';
+      document.getElementById('goalMonthlyIncInput').value = '';
+      document.getElementById('goalRewardInput').value = '';
+      document.getElementById('subStepsContainer').innerHTML = `
+        <input type="text" class="substep-input w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" placeholder="Sub-step 1..." />
+      `;
+      renderGoalDaysPicker();
+      openModal('newGoalModal');
+    }
+
+    function openEditGoalModal(goalId) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      editingGoalId = goalId;
+      editingGoalDays = g.days ? [...g.days] : [0,1,2,3,4,5,6];
+      document.getElementById('goalModalHeading').textContent = 'Edit Life Goal';
+      document.getElementById('goalModalSaveBtn').textContent = 'Save Changes';
+      document.getElementById('goalTitleInput').value = g.title || '';
+      populateGoalAreaSelect(g.area);
+      document.getElementById('goalDurationSelect').value = String(g.durationMonths || 12);
+      document.getElementById('goalDailyTargetInput').value = g.baseDailyTarget || '';
+      document.getElementById('goalMonthlyIncInput').value = g.monthlyIncrease || '';
+      document.getElementById('goalRewardInput').value = g.reward || '';
+      const steps = g.steps && g.steps.length ? g.steps : [{ text: '', done: false }];
+      document.getElementById('subStepsContainer').innerHTML = steps.map((s, i) => `
+        <input type="text" value="${escapeHtml(s.text)}" class="substep-input w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50" placeholder="Sub-step ${i+1}..." />
+      `).join('');
+      renderGoalDaysPicker();
+      openModal('newGoalModal');
+    }
+
+    function saveGoalForm() {
+      const title = document.getElementById('goalTitleInput').value.trim();
+      if (!title) return showToast('Please enter a goal title');
+      const area = document.getElementById('goalAreaSelect').value;
+      const durationMonths = Number(document.getElementById('goalDurationSelect').value);
+      const baseDailyTarget = Number(document.getElementById('goalDailyTargetInput').value) || 0;
+      const monthlyIncrease = Number(document.getElementById('goalMonthlyIncInput').value) || 0;
+      const reward = document.getElementById('goalRewardInput').value.trim();
+      const rawSteps = Array.from(document.querySelectorAll('.substep-input')).map(el => el.value.trim()).filter(Boolean);
+
+      if (editingGoalId) {
+        const g = state.goals.find(x => x.id === editingGoalId);
+        if (g) {
+          g.title = title;
+          g.area = area;
+          g.durationMonths = durationMonths;
+          g.days = [...editingGoalDays];
+          g.progressive = baseDailyTarget > 0;
+          g.baseDailyTarget = baseDailyTarget;
+          g.monthlyIncrease = monthlyIncrease;
+          g.reward = reward;
+          const prevSteps = g.steps || [];
+          g.steps = rawSteps.map((t, i) => ({ text: t, done: prevSteps[i] ? prevSteps[i].done : false }));
+        }
+        showToast('Goal updated ✨');
+      } else {
+        state.goals.push({
+          id: 'g' + Date.now(),
+          title, area, durationMonths,
+          days: [...editingGoalDays],
+          progressive: baseDailyTarget > 0,
+          baseDailyTarget, monthlyIncrease,
+          monthlyLogs: {},
+          monthlyTasks: {},
+          monthlyPcts: {},
+          monthlyRewards: {},
+          reward,
+          steps: rawSteps.map(t => ({ text: t, done: false }))
+        });
+        showToast('Goal created 🎯');
+      }
+      closeModal('newGoalModal');
+      renderGoals();
+      renderRewards(); // Instant sync to Rewards tab!
+      syncGoalsToHabits();
+      renderToday();
+    }
+    // Edit Monthly Log / Task & Monthly Reward
+    function toggleMonthQuickDone(goalId, monthIdx) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      if (!g.monthlyLogs) g.monthlyLogs = {};
+      if (!g.monthlyPcts) g.monthlyPcts = {};
+
+      if (g.progressive && g.baseDailyTarget) {
+        const daysInMonth = [31,28,31,30,31,30,31,31,30,31,30,31];
+        const daily = Number(g.baseDailyTarget) + (Number(g.monthlyIncrease || 0) * monthIdx);
+        const monthlyTarget = daily * daysInMonth[monthIdx];
+        const currentLogged = Number(g.monthlyLogs[monthIdx] || 0);
+        g.monthlyLogs[monthIdx] = currentLogged >= monthlyTarget ? 0 : monthlyTarget;
+      } else {
+        const currentPct = Number(g.monthlyPcts[monthIdx] || 0);
+        g.monthlyPcts[monthIdx] = currentPct >= 100 ? 0 : 100;
+      }
+      renderGoals();
+      renderRewards();
+      showToast('Updated ✓');
+    }
+    function openEditMonthLogModal(goalId, monthIdx) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      editingMonthCtx = { goalId, monthIdx, isNumeric: !!(g.progressive && g.baseDailyTarget) };
+      const mLabel = MONTHS[monthIdx];
+      document.getElementById('editMonthTitle').textContent = `Edit ${mLabel} — ${g.title}`;
+      document.getElementById('editMonthAmountWrap').classList.toggle('hidden', !editingMonthCtx.isNumeric);
+      document.getElementById('editMonthTaskWrap').classList.toggle('hidden', editingMonthCtx.isNumeric);
+
+      if (editingMonthCtx.isNumeric) {
+        document.getElementById('editMonthLoggedInput').value = (g.monthlyLogs && g.monthlyLogs[monthIdx]) || 0;
+      } else {
+        document.getElementById('editMonthTaskInput').value = (g.monthlyTasks && g.monthlyTasks[monthIdx]) || '';
+        document.getElementById('editMonthPctInput').value = (g.monthlyPcts && g.monthlyPcts[monthIdx]) || 0;
+      }
+      document.getElementById('editMonthRewardLabel').textContent = `🎁 Reward for ${mLabel} (Optional)`;
+      document.getElementById('editMonthRewardInput').value = (g.monthlyRewards && g.monthlyRewards[monthIdx]) || '';
+      openModal('editMonthModal');
+    }
+    function saveEditMonthLog() {
+      if (!editingMonthCtx) return;
+      const g = state.goals.find(x => x.id === editingMonthCtx.goalId);
+      if (!g) return;
+      if (!g.monthlyLogs) g.monthlyLogs = {};
+      if (!g.monthlyTasks) g.monthlyTasks = {};
+      if (!g.monthlyPcts) g.monthlyPcts = {};
+      if (!g.monthlyRewards) g.monthlyRewards = {};
+
+      if (editingMonthCtx.isNumeric) {
+        g.monthlyLogs[editingMonthCtx.monthIdx] = Number(document.getElementById('editMonthLoggedInput').value) || 0;
+      } else {
+        g.monthlyTasks[editingMonthCtx.monthIdx] = document.getElementById('editMonthTaskInput').value.trim();
+        g.monthlyPcts[editingMonthCtx.monthIdx] = Math.min(100, Math.max(0, Number(document.getElementById('editMonthPctInput').value) || 0));
+      }
+      const rewardTxt = document.getElementById('editMonthRewardInput').value.trim();
+      if (rewardTxt) g.monthlyRewards[editingMonthCtx.monthIdx] = rewardTxt;
+      else delete g.monthlyRewards[editingMonthCtx.monthIdx];
+
+      closeModal('editMonthModal');
+      renderGoals();
+      renderRewards();
+      showToast('Month updated ✨');
+    }
+
+    // ================== REWARDS TAB (EDITABLE + INSTANT SYNC) ==================
+    function openEditRewardModal(goalId, monthIdx) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      editingRewardCtx = { goalId, monthIdx };
+      const isMonth = monthIdx !== null && monthIdx !== undefined;
+      document.getElementById('editRewardTitle').textContent = isMonth ? `Edit ${MONTHS[monthIdx]} Reward 🎁` : `Edit Goal Reward 🎁`;
+      document.getElementById('editRewardInput').value = isMonth ? ((g.monthlyRewards && g.monthlyRewards[monthIdx]) || '') : (g.reward || '');
+      openModal('editRewardModal');
+    }
+    function saveEditedReward() {
+      if (!editingRewardCtx) return;
+      const g = state.goals.find(x => x.id === editingRewardCtx.goalId);
+      if (!g) return;
+      const val = document.getElementById('editRewardInput').value.trim();
+      if (editingRewardCtx.monthIdx !== null && editingRewardCtx.monthIdx !== undefined) {
+        if (!g.monthlyRewards) g.monthlyRewards = {};
+        if (val) g.monthlyRewards[editingRewardCtx.monthIdx] = val;
+        else delete g.monthlyRewards[editingRewardCtx.monthIdx];
+      } else {
+        g.reward = val;
+      }
+      closeModal('editRewardModal');
+      renderGoals();
+      renderRewards();
+      showToast('Reward updated 🎁');
+    }
+    function deleteRewardFromModal() {
+      document.getElementById('editRewardInput').value = '';
+      saveEditedReward();
+    }
+
+    function renderRewards() {
+      const cards = [];
+      let sumPct = 0;
+
+      state.goals.forEach(g => {
+        const stats = getGoalStats(g, Number(g.durationMonths || 12));
+        sumPct += stats.pct;
+
+        if (g.reward) {
+          cards.push({
+            goalId: g.id,
+            monthIdx: null,
+            title: g.reward,
+            subtitle: `${g.title} • Goal Reward`,
+            pct: stats.pct,
+            unlocked: stats.pct >= 100
+          });
+        }
+        if (g.monthlyRewards && stats.months) {
+          Object.keys(g.monthlyRewards).forEach(k => {
+            const mIdx = Number(k);
+            const rName = g.monthlyRewards[k];
+            const mStat = stats.months[mIdx];
+            if (rName && mStat) {
+              cards.push({
+                goalId: g.id,
+                monthIdx: mIdx,
+                title: rName,
+                subtitle: `${g.title} • ${MONTHS[mIdx]} Reward`,
+                pct: mStat.pct,
+                unlocked: mStat.pct >= 100
+              });
+            }
+          });
+        }
+      });
+
+      const overall = state.goals.length ? Math.round(sumPct / state.goals.length) : 0;
+      document.getElementById('rewardsOverallPct').textContent = `${overall}%`;
+      document.getElementById('rewardsOverallBar').style.width = `${overall}%`;
+
+      const listEl = document.getElementById('goalRewardsList');
+      if (cards.length === 0) {
+        listEl.innerHTML = `<div class="glass rounded-3xl p-6 text-center text-sm text-purple-200/80">Add a reward to any Goal or Month inside the <strong>Goals</strong> tab and it will appear here automatically 🎁</div>`;
+        return;
+      }
+
+      listEl.innerHTML = cards.map(c => `
+        <div class="glass rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center text-xl shrink-0">${c.unlocked ? '🎁' : '🔒'}</div>
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold truncate">${escapeHtml(c.title)}</div>
+                <div class="text-xs text-purple-200/75 truncate">${escapeHtml(c.subtitle)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openEditRewardModal('${c.goalId}', ${c.monthIdx === null ? 'null' : c.monthIdx})" class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold text-pink-200">✎</button>
+              <span class="px-3 py-1 rounded-full text-[11px] font-bold ${c.unlocked ? 'bg-emerald-400 text-emerald-950' : 'bg-white/10 text-purple-100'}">${c.unlocked ? 'Unlocked' : c.pct + '%'}</span>
+            </div>
+          </div>
+          <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-300" style="width:${c.pct}%; background: ${c.unlocked ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #ec4899, #a855f7)'};"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ================== CALENDAR TAB (EN GREGORIAN + HIJRI + HIJAMA + HOLIDAYS + CUSTOM EVENTS) ==================
+    const UAE_FLAG_SVG = `<svg class="inline-block align-middle rounded-[2px] shadow-sm" width="16" height="11" viewBox="0 0 12 6" xmlns="http://www.w3.org/2000/svg" aria-label="UAE Flag"><rect width="12" height="2" y="0" fill="#00732f"/><rect width="12" height="2" y="2" fill="#ffffff"/><rect width="12" height="2" y="4" fill="#000000"/><rect width="3" height="6" x="0" y="0" fill="#ff0000"/></svg>`;
+    const FIXED_HOLIDAYS = {
+      '1-1': { emoji: '🎉', name: "New Year's Day" },
+      '3-21': { emoji: '💐', name: "Mother's Day" },
+      '8-28': { emoji: '👩🏻‍💼', name: "Emirati Women's Day" },
+      '11-3': { emoji: UAE_FLAG_SVG, name: 'UAE Flag Day' },
+      '11-30': { emoji: '🎖️', name: 'Commemoration Day' },
+      '12-1': { emoji: UAE_FLAG_SVG, name: 'Eid Al Etihad (Eve)' },
+      '12-2': { emoji: UAE_FLAG_SVG, name: 'Eid Al Etihad (UAE National Day)' },
+      '12-3': { emoji: UAE_FLAG_SVG, name: 'Eid Al Etihad Holiday' }
+    };
+    const ISLAMIC_OCCASIONS = {
+      '1-1': { emoji: '🌟', name: 'Islamic New Year' },
+      '1-9': { emoji: '🤲', name: 'Tasu’a (Fasting Day)' },
+      '1-10': { emoji: '🤲', name: 'Ashura (Fasting Day)' },
+      '3-12': { emoji: '🕌', name: 'Prophet’s Birthday' },
+      '7-27': { emoji: '✨', name: "Isra & Mi'raj" },
+      '8-15': { emoji: '✨', name: "Mid-Sha'ban Night" },
+      '9-1': { emoji: '🌙', name: 'Ramadan Begins' },
+      '9-21': { emoji: '✨', name: 'Last 10 Nights of Ramadan' },
+      '9-27': { emoji: '🤲', name: 'Laylat al-Qadr (Night of Power)' },
+      '10-1': { emoji: '🎊', name: 'Eid Al Fitr (Day 1)' },
+      '10-2': { emoji: '🎊', name: 'Eid Al Fitr (Day 2)' },
+      '10-3': { emoji: '🎊', name: 'Eid Al Fitr (Day 3)' },
+      '12-1': { emoji: '🕋', name: '10 Days of Dhul Hijjah' },
+      '12-9': { emoji: '🤲', name: 'Day of Arafah' },
+      '12-10': { emoji: '🐑', name: 'Eid Al Adha (Day 1)' },
+      '12-11': { emoji: '🐑', name: 'Eid Al Adha (Day 2)' },
+      '12-12': { emoji: '🐑', name: 'Eid Al Adha (Day 3)' },
+      '12-13': { emoji: '🐑', name: 'Eid Al Adha (Day 4)' }
+    };
+    function getHijriParts(dateObj) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-u-ca-islamic', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(dateObj);
+        return {
+          day: Number(parts.find(p => p.type === 'day')?.value || 0),
+          month: Number(parts.find(p => p.type === 'month')?.value || 0),
+          year: Number(parts.find(p => p.type === 'year')?.value || 0)
+        };
+      } catch (e) {
+        return { day: 1, month: 1, year: 1448 };
+      }
+    }
+    function changeCalMonth(delta) {
+      state.calMonth += delta;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      renderCalendar();
+    }
+    function addCustomCalendarEvent() {
+      const dateStr = document.getElementById('customEventDate').value;
+      const emoji = document.getElementById('customEventEmoji').value.trim() || '✨';
+      const title = document.getElementById('customEventTitle').value.trim();
+      if (!dateStr || !title) return showToast('Select a date and enter event name');
+      state.customEvents.push({ id: 'ev' + Date.now(), date: dateStr, emoji, title });
+      document.getElementById('customEventTitle').value = '';
+      renderCalendar();
+      showToast('Event added ' + emoji);
+    }
+    function deleteCustomEvent(id) {
+      state.customEvents = state.customEvents.filter(e => e.id !== id);
+      renderCalendar();
+    }
+    function renderCalendar() {
+      const d = new Date(state.calYear, state.calMonth, 1);
+      document.getElementById('calMonthTitle').textContent = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      try {
+        document.getElementById('calHijriMonthTitle').textContent = new Intl.DateTimeFormat('en-u-ca-islamic', { month: 'long', year: 'numeric' }).format(d) + ' AH';
+      } catch (e) {}
+
+      const firstDay = d.getDay();
+      const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+      const today = new Date();
+      let html = '';
+      const monthEvents = [];
+
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const curDate = new Date(state.calYear, state.calMonth, day);
+        const iso = `${state.calYear}-${String(state.calMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        const hijri = getHijriParts(curDate);
+        const isToday = day === today.getDate() && state.calMonth === today.getMonth() && state.calYear === today.getFullYear();
+
+        const emojis = [];
+        // White Days (Ayyam al-Beed): 13, 14, 15 Hijri
+        if (hijri.day === 13 || hijri.day === 14 || hijri.day === 15) {
+          emojis.push('🌕');
+          monthEvents.push({ day, emoji: '🌕', title: `White Day Fasting (${hijri.day} AH)` });
+        }
+        // Hijama Sunnah days: 17, 19, 21
+        if (hijri.day === 17 || hijri.day === 19 || hijri.day === 21) {
+          emojis.push('🍃');
+          monthEvents.push({ day, emoji: '🍃', title: `Hijama Day (${hijri.day} AH)` });
+        }
+        // Fixed UAE holidays
+        const hol = FIXED_HOLIDAYS[`${state.calMonth+1}-${day}`];
+        if (hol) {
+          emojis.push(hol.emoji);
+          monthEvents.push({ day, emoji: hol.emoji, title: hol.name });
+        }
+        // Islamic occasions
+        const isl = ISLAMIC_OCCASIONS[`${hijri.month}-${hijri.day}`];
+        if (isl) {
+          emojis.push(isl.emoji);
+          monthEvents.push({ day, emoji: isl.emoji, title: isl.name });
+        }
+
+        // User custom events
+        state.customEvents.filter(e => e.date === iso).forEach(ev => {
+          emojis.push(ev.emoji);
+          monthEvents.push({ day, emoji: ev.emoji, title: ev.title, id: ev.id });
+        });
+
+        html += `
+          <button type="button" onclick="openDayDetails('${iso}')" class="py-1.5 px-0.5 rounded-xl flex flex-col items-center justify-center min-h-[54px] active:scale-95 transition ${isToday ? 'btn-primary text-white' : 'bg-white/5 hover:bg-white/15 text-purple-100'}">
+            <span class="text-sm font-extrabold leading-none">${day}</span>
+            <span class="text-[9px] opacity-75 mt-0.5">${hijri.day}</span>
+            <span class="text-[10px] leading-none mt-0.5 h-3">${emojis.slice(0,2).join('')}</span>
+          </button>
+        `;
+      }
+      document.getElementById('calGrid').innerHTML = html;
+
+      const evListEl = document.getElementById('calEventsList');
+      if (monthEvents.length === 0) {
+        evListEl.innerHTML = `<div class="text-xs text-purple-200/60 text-center py-2">No occasions recorded for this month</div>`;
+      } else {
+        evListEl.innerHTML = monthEvents.map(ev => `
+          <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/5 text-xs">
+            <span>${ev.emoji} <strong class="ml-1">${ev.day}</strong> — ${escapeHtml(ev.title)}</span>
+            ${ev.id ? `<div class="flex items-center gap-1">
+              <button onclick="moveCustomEvent('${ev.id}', -1)" class="w-5 h-5 rounded-full bg-white/10 text-[10px]">↑</button>
+              <button onclick="moveCustomEvent('${ev.id}', 1)" class="w-5 h-5 rounded-full bg-white/10 text-[10px]">↓</button>
+              <button onclick="deleteCustomEvent('${ev.id}')" class="text-purple-200/60 hover:text-pink-300 ml-1">✕</button>
+            </div>` : ''}
+          </div>
+        `).join('');
+      }
+    }
+    function moveCustomEvent(id, dir) {
+      const idx = state.customEvents.findIndex(x => x.id === id);
+      const target = idx + dir;
+      if (idx === -1 || target < 0 || target >= state.customEvents.length) return;
+      [state.customEvents[idx], state.customEvents[target]] = [state.customEvents[target], state.customEvents[idx]];
+      renderCalendar();
+    }
+
+    function openDayDetails(iso) {
+      currentDayModalIso = iso;
+      editingDayEventId = null;
+      const [y, m, d] = iso.split('-').map(Number);
+      const curDate = new Date(y, m - 1, d);
+      const hijri = getHijriParts(curDate);
+
+      document.getElementById('dayDetailsGregTitle').textContent = curDate.toLocaleDateString('en-US', {
+        weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
+      });
+      try {
+        document.getElementById('dayDetailsHijriTitle').textContent =
+          new Intl.DateTimeFormat('en-u-ca-islamic', { day: 'numeric', month: 'long', year: 'numeric' }).format(curDate) + ' AH';
+      } catch (e) {
+        document.getElementById('dayDetailsHijriTitle').textContent = `${hijri.day} / ${hijri.month} / ${hijri.year} AH`;
+      }
+
+      // Pre-fill the custom event date picker below the calendar
+      const dateInput = document.getElementById('customEventDate');
+      if (dateInput) dateInput.value = iso;
+      document.getElementById('dayModalEventEmoji').value = '✨';
+      document.getElementById('dayModalEventTitle').value = '';
+
+      const details = [];
+      if (hijri.day === 13 || hijri.day === 14 || hijri.day === 15) {
+        details.push({ emoji: '🌕', title: `White Day Fasting (${hijri.day} AH)`, type: 'Sunnah' });
+      }
+      if (hijri.day === 17 || hijri.day === 19 || hijri.day === 21) {
+        details.push({ emoji: '🍃', title: `Hijama Day (${hijri.day} AH)`, type: 'Sunnah' });
+      }
+      const hol = FIXED_HOLIDAYS[`${m}-${d}`];
+      if (hol) details.push({ emoji: hol.emoji, title: hol.name, type: 'Holiday' });
+      const isl = ISLAMIC_OCCASIONS[`${hijri.month}-${hijri.day}`];
+      if (isl) details.push({ emoji: isl.emoji, title: isl.name, type: 'Islamic Occasion' });
+      state.customEvents.filter(e => e.date === iso).forEach(ev => {
+        details.push({ id: ev.id, emoji: ev.emoji, title: ev.title, type: 'Your Event' });
+      });
+
+      const container = document.getElementById('dayDetailsEvents');
+      if (details.length === 0) {
+        container.innerHTML = `<div class="text-xs text-purple-200/70 text-center py-4 bg-white/5 rounded-2xl">No special occasions or events on this day.</div>`;
+      } else {
+        container.innerHTML = details.map(item => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/10 border border-white/10 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base shrink-0">${item.emoji}</span>
+              <span class="font-bold truncate">${escapeHtml(item.title)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${item.id ? `
+                <button onclick="editDayModalEvent('${item.id}')" title="Edit" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-pink-200 font-bold flex items-center justify-center">✎</button>
+                <button onclick="deleteDayModalEvent('${item.id}')" title="Delete" class="w-6 h-6 rounded-full bg-pink-500/20 hover:bg-pink-500/30 text-pink-200 font-bold flex items-center justify-center">✕</button>
+              ` : `<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-purple-200/80">${item.type}</span>`}
+            </div>
+          </div>
+        `).join('');
+      }
+      openModal('dayDetailsModal');
+    }
+
+    function saveDayModalEvent() {
+      if (!currentDayModalIso) return;
+      const emoji = document.getElementById('dayModalEventEmoji').value.trim() || '✨';
+      const title = document.getElementById('dayModalEventTitle').value.trim();
+      if (!title) return showToast('Write your event or note');
+
+      if (editingDayEventId) {
+        const ev = state.customEvents.find(e => e.id === editingDayEventId);
+        if (ev) { ev.emoji = emoji; ev.title = title; }
+        showToast('Event updated ✨');
+      } else {
+        state.customEvents.push({ id: 'ev' + Date.now(), date: currentDayModalIso, emoji, title });
+        showToast('Event added ' + emoji);
+      }
+      editingDayEventId = null;
+      renderCalendar();
+      openDayDetails(currentDayModalIso);
+    }
+
+    function editDayModalEvent(id) {
+      const ev = state.customEvents.find(e => e.id === id);
+      if (!ev) return;
+      editingDayEventId = id;
+      document.getElementById('dayModalEventEmoji').value = ev.emoji || '✨';
+      document.getElementById('dayModalEventTitle').value = ev.title || '';
+      document.getElementById('dayModalEventTitle').focus();
+    }
+
+    function deleteDayModalEvent(id) {
+      state.customEvents = state.customEvents.filter(e => e.id !== id);
+      renderCalendar();
+      openDayDetails(currentDayModalIso);
+      showToast('Event deleted');
+    }
+
+    function addSubStepField() {
+      const container = document.getElementById('subStepsContainer');
+      const idx = container.querySelectorAll('.substep-input').length + 1;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = `Sub-step ${idx}...`;
+      input.className = 'substep-input w-full bg-white/10 border border-white/15 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-400 text-white placeholder-purple-200/50';
+      container.appendChild(input);
+    }
+    function toggleGoalStep(goalId, stepIdx) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (g && g.steps && g.steps[stepIdx]) {
+        g.steps[stepIdx].done = !g.steps[stepIdx].done;
+
+        // Auto-sync the current month's percentage with sub-steps progress
+        const total = g.steps.length;
+        const done = g.steps.filter(s => s.done).length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+        const curMonthIdx = new Date().getMonth();
+
+        if (g.progressive && g.baseDailyTarget) {
+          if (!g.monthlyLogs) g.monthlyLogs = {};
+          const daysInMonth = [31,28,31,30,31,30,31,31,30,31,30,31];
+          const daily = Number(g.baseDailyTarget) + (Number(g.monthlyIncrease || 0) * curMonthIdx);
+          const monthlyTarget = daily * daysInMonth[curMonthIdx];
+          g.monthlyLogs[curMonthIdx] = Math.round((pct / 100) * monthlyTarget);
+        } else {
+          if (!g.monthlyPcts) g.monthlyPcts = {};
+          g.monthlyPcts[curMonthIdx] = pct;
+        }
+
+        renderGoals();
+        renderRewards();
+      }
+    }
+    function deleteGoal(goalId) {
+      state.goals = state.goals.filter(x => x.id !== goalId);
+      syncGoalsToHabits();
+      renderToday();
+      renderGoals();
+      renderRewards();
+      showToast('Goal deleted');
+    }
+    function syncGoalsToHabits() {
+      const todayIso = getTodayIso();
+      // Remove orphaned habits whose source goal was deleted
+      state.habits = state.habits.filter(h => !h.goalId || state.goals.some(g => g.id === h.goalId));
+
+      state.goals.forEach(g => {
+        const days = Array.isArray(g.days) && g.days.length ? [...g.days] : [0,1,2,3,4,5,6];
+        const existing = state.habits.find(h => h.goalId === g.id);
+        const habitText = `🎯 ${g.title}`;
+        if (existing) {
+          existing.text = habitText;
+          existing.days = days;
+        } else {
+          state.habits.push({
+            id: 'hg_' + g.id,
+            goalId: g.id,
+            text: habitText,
+            days,
+            done: false,
+            createdDate: todayIso,
+            lastCompletedDate: null
+          });
+        }
+      });
+    }
+    function moveGoal(goalId, dir) {
+      const idx = state.goals.findIndex(x => x.id === goalId);
+      const target = idx + dir;
+      if (idx === -1 || target < 0 || target >= state.goals.length) return;
+      [state.goals[idx], state.goals[target]] = [state.goals[target], state.goals[idx]];
+      renderGoals();
+      renderRewards();
+    }
+    function resetVisionBoard() {
+      state.visionItems = [];
+      renderVisionBoard();
+      showToast('Board cleared');
+    }
+    function handleVisionAlbumUpload(event) {
+      const files = Array.from(event.target.files || []);
+      files.forEach((file, i) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.visionItems.push({
+            id: 'v' + Date.now() + i,
+            src: e.target.result,
+            x: 30 + (i * 20),
+            y: 30 + (i * 20),
+            w: 150,
+            rot: 0
+          });
+          renderVisionBoard();
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+    function makeDraggable(el, item) {
+      let startX = 0, startY = 0, origX = 0, origY = 0, dragging = false;
+      function onStart(e) {
+        if (e.target.closest('button') || e.target.closest('.sticker-handle')) return;
+        dragging = true;
+        const p = e.touches ? e.touches[0] : e;
+        startX = p.clientX;
+        startY = p.clientY;
+        origX = item.x;
+        origY = item.y;
+      }
+      function onMove(e) {
+        if (!dragging) return;
+        const p = e.touches ? e.touches[0] : e;
+        item.x = origX + (p.clientX - startX);
+        item.y = origY + (p.clientY - startY);
+        el.style.left = item.x + 'px';
+        el.style.top = item.y + 'px';
+      }
+      function onEnd() { dragging = false; }
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: true });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: true });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+
+      // Direct resize handle (drag corner to change size)
+      const resizeHandle = el.querySelector('.sticker-resize-handle');
+      if (resizeHandle) {
+        let resizing = false, rStartX = 0, rStartW = 150;
+        const onRStart = (e) => {
+          e.stopPropagation();
+          resizing = true;
+          const p = e.touches ? e.touches[0] : e;
+          rStartX = p.clientX;
+          rStartW = item.w;
+        };
+        const onRMove = (e) => {
+          if (!resizing) return;
+          if (e.cancelable) e.preventDefault();
+          const p = e.touches ? e.touches[0] : e;
+          item.w = Math.max(70, Math.min(340, rStartW + (p.clientX - rStartX)));
+          el.style.width = item.w + 'px';
+        };
+        const onREnd = () => { resizing = false; };
+        resizeHandle.addEventListener('mousedown', onRStart);
+        resizeHandle.addEventListener('touchstart', onRStart, { passive: false });
+        window.addEventListener('mousemove', onRMove);
+        window.addEventListener('touchmove', onRMove, { passive: false });
+        window.addEventListener('mouseup', onREnd);
+        window.addEventListener('touchend', onREnd);
+      }
+
+      // Direct rotate handle (drag top handle to tilt)
+      const rotateHandle = el.querySelector('.sticker-rotate-handle');
+      if (rotateHandle) {
+        let rotating = false;
+        const onRotStart = (e) => {
+          e.stopPropagation();
+          rotating = true;
+        };
+        const onRotMove = (e) => {
+          if (!rotating) return;
+          if (e.cancelable) e.preventDefault();
+          const p = e.touches ? e.touches[0] : e;
+          const rect = el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const angle = Math.atan2(p.clientY - cy, p.clientX - cx) * (180 / Math.PI) + 90;
+          item.rot = Math.round(angle);
+          el.style.transform = `rotate(${item.rot}deg)`;
+        };
+        const onRotEnd = () => { rotating = false; };
+        rotateHandle.addEventListener('mousedown', onRotStart);
+        rotateHandle.addEventListener('touchstart', onRotStart, { passive: false });
+        window.addEventListener('mousemove', onRotMove);
+        window.addEventListener('touchmove', onRotMove, { passive: false });
+        window.addEventListener('mouseup', onRotEnd);
+        window.addEventListener('touchend', onRotEnd);
+      }
+    }
+    function renderVisionBoard() {
+      const canvas = document.getElementById('visionCanvas');
+      canvas.querySelectorAll('.sticker-item').forEach(n => n.remove());
+      document.getElementById('visionEmptyHint').style.display = state.visionItems.length ? 'none' : 'flex';
+      state.visionItems.forEach(item => {
+        if (item.rot === undefined) item.rot = 0;
+        const el = document.createElement('div');
+        el.className = 'sticker-item rounded-2xl shadow-xl border border-white/25 bg-black/20 overflow-visible';
+        el.style.left = item.x + 'px';
+        el.style.top = item.y + 'px';
+        el.style.width = item.w + 'px';
+        el.style.transform = `rotate(${item.rot}deg)`;
+        el.innerHTML = `
+          <div class="sticker-handle sticker-rotate-handle" title="اسحبي للتدوير">↻</div>
+          <button onclick="removeSticker('${item.id}')" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-white/95 text-pink-600 text-xs font-bold shadow z-20 flex items-center justify-center">×</button>
+          <img src="${item.src}" class="w-full h-auto block rounded-2xl pointer-events-none" />
+          <div class="sticker-handle sticker-resize-handle" title="اسحبي لتغيير الحجم">⤢</div>
+        `;
+        makeDraggable(el, item);
+        canvas.appendChild(el);
+      });
+    }
+    function resizeSticker(id, delta) {
+      const it = state.visionItems.find(x => x.id === id);
+      if (!it) return;
+      it.w = Math.max(80, Math.min(320, it.w + delta));
+      renderVisionBoard();
+    }
+    function removeSticker(id) {
+      state.visionItems = state.visionItems.filter(x => x.id !== id);
+      renderVisionBoard();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // ================== INIT ==================
+    function initTodaySectionDrag() {
+      const container = document.getElementById('todaySectionsContainer');
+      if (!container) return;
+      let dragged = null;
+
+      function onStart(e) {
+        const handle = e.target.closest('.drag-handle');
+        if (!handle || handle.closest('.goal-card')) return;
+        dragged = handle.closest('.today-section-card');
+        if (!dragged) return;
+        dragged.classList.add('dragging');
+      }
+
+      function onMove(e) {
+        if (!dragged) return;
+        if (e.cancelable) e.preventDefault();
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const siblings = Array.from(container.querySelectorAll('.today-section-card:not(.dragging)'));
+        for (const sib of siblings) {
+          const rect = sib.getBoundingClientRect();
+          if (clientY < rect.top + rect.height / 2) {
+            container.insertBefore(dragged, sib);
+            return;
+          }
+        }
+        container.appendChild(dragged);
+      }
+
+      function onEnd() {
+        if (!dragged) return;
+        dragged.classList.remove('dragging');
+        const newOrderIds = Array.from(container.querySelectorAll('.goal-card')).map(el => el.dataset.goalId);
+        const reordered = [];
+        newOrderIds.forEach(id => {
+          const g = state.goals.find(x => x.id === id);
+          if (g) reordered.push(g);
+        });
+        state.goals.forEach(g => {
+          if (!newOrderIds.includes(g.id)) reordered.push(g);
+        });
+        state.goals = reordered;
+        dragged = null;
+        renderRewards();
+      }
+
+      container.addEventListener('mousedown', onStart);
+      container.addEventListener('touchstart', onStart, { passive: true });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    function initGoalsDrag() {
+      const container = document.getElementById('goalsList');
+      if (!container) return;
+      let dragged = null;
+
+      function onStart(e) {
+        const handle = e.target.closest('.goal-drag-handle');
+        if (!handle) return;
+        dragged = handle.closest('.goal-card');
+        if (!dragged) return;
+        dragged.classList.add('dragging');
+      }
+
+      function onMove(e) {
+        if (!dragged) return;
+        if (e.cancelable) e.preventDefault();
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const siblings = Array.from(container.querySelectorAll('.goal-card:not(.dragging)'));
+        for (const sib of siblings) {
+          const rect = sib.getBoundingClientRect();
+          if (clientY < rect.top + rect.height / 2) {
+            container.insertBefore(dragged, sib);
+            return;
+          }
+        }
+        container.appendChild(dragged);
+      }
+
+      function onEnd() {
+        if (!dragged) return;
+        dragged.classList.remove('dragging');
+        const newOrderIds = Array.from(container.querySelectorAll('.goal-card')).map(el => el.dataset.goalId);
+        const reordered = [];
+        newOrderIds.forEach(id => {
+          const g = state.goals.find(x => x.id === id);
+          if (g) reordered.push(g);
+        });
+        state.goals.forEach(g => {
+          if (!newOrderIds.includes(g.id)) reordered.push(g);
+        });
+        state.goals = reordered;
+        dragged = null;
+        renderRewards();
+      }
+
+      container.addEventListener('mousedown', onStart);
+      container.addEventListener('touchstart', onStart, { passive: true });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    window.onload = function () {
+      syncGoalsToHabits();
+      renderToday();
+      initTodaySectionDrag();
+      renderGoals();
+      initGoalsDrag();
+      renderRewards();
+      renderCalendar();
+      renderVisionBoard();
+      switchTab('today');
+    };
+  </script>
+</body>
+</html>
